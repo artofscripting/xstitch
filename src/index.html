@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XStitch — image to cross-stitch pattern</title>
+<link data-xs rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b8324a'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script data-xs="boot">
+  // Keeps an untouched copy of this page so the single-file build can re-export itself offline.
+  // Everything the app owns carries data-xs; whatever a browser extension injected is dropped.
+  window.XS = window.XS || {};
+  document.addEventListener('DOMContentLoaded', function () {
+    try {
+      var copy = document.documentElement.cloneNode(true);
+      var list = function (x) { return Array.prototype.slice.call(x); };
+      var head = copy.querySelector('head'), body = copy.querySelector('body');
+      list(copy.attributes).forEach(function (a) { if (a.name !== 'lang') copy.removeAttribute(a.name); });
+      list(body.attributes).forEach(function (a) { body.removeAttribute(a.name); });
+      list(copy.children).forEach(function (n) { if (n !== head && n !== body) n.remove(); });
+      list(head.children).forEach(function (n) { if (!n.hasAttribute('data-xs') && n.tagName !== 'META' && n.tagName !== 'TITLE') n.remove(); });
+      list(body.children).forEach(function (n) { if (!n.hasAttribute('data-xs')) n.remove(); });
+      list(copy.querySelectorAll('script:not([data-xs]), style:not([data-xs]), link:not([data-xs])')).forEach(function (n) { n.remove(); });
+      window.XS.pristineHTML = '<!DOCTYPE html>\n' + copy.outerHTML;
+    } catch (e) { /* export falls back to the dev server */ }
+  }, { once: true });
+</script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar" data-xs>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 9l14 14M23 9L9 23" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+    <span>XStitch</span>
+  </div>
+  <input autocomplete="off" id="projectName" class="name-input" type="text" value="Untitled pattern" maxlength="120" aria-label="Pattern name" spellcheck="false">
+  <div class="spacer"></div>
+  <button id="btnNew" class="btn" type="button" title="Start over with an empty project">New</button>
+  <button id="btnOpenImage" class="btn" type="button">Open image</button>
+  <button id="btnOpenProject" class="btn" type="button">Open project</button>
+  <span class="sep"></span>
+  <button id="btnUndo" class="btn" type="button" title="Undo (Ctrl+Z)" disabled>
+    <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5L3 9l4 4M3 9h8.5a4.5 4.5 0 0 1 0 9H8"/></svg>Undo
+  </button>
+  <button id="btnRedo" class="btn" type="button" title="Redo (Ctrl+Y)" disabled>
+    <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 5l4 4-4 4M17 9H8.500a4.5 4.5 0 0 0 0 9H12"/></svg>Redo
+  </button>
+  <span class="sep"></span>
+  <div class="menu-wrap">
+    <button id="btnExport" class="btn primary" type="button" aria-haspopup="true" aria-expanded="false">Export ▾</button>
+    <div id="exportMenu" class="menu" hidden>
+      <button type="button" data-export="print"><b>Print / save as PDF</b><span>Chart pages, thread key and summary</span></button>
+      <button type="button" data-export="png"><b>Chart image (PNG)</b><span>Follows the current view options</span></button>
+      <button type="button" data-export="svg"><b>Chart vector (SVG)</b><span>Chart plus thread key, any size</span></button>
+      <button type="button" data-export="csv"><b>Thread shopping list (CSV)</b><span>DMC numbers, stitches and skeins</span></button>
+      <button type="button" data-export="json"><b>Project file (JSON)</b><span>Reopen and keep editing later</span></button>
+      <hr>
+      <button type="button" data-export="html"><b>Standalone app (HTML)</b><span>This whole app in one offline file</span></button>
+      <button type="button" data-export="html-pattern"><b>Standalone app + this pattern</b><span>One file that opens with your chart</span></button>
+    </div>
+  </div>
+  <input id="fileImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+  <input id="fileProject" type="file" accept=".json,application/json" hidden>
+</header>
+
+<main class="layout" data-xs>
+  <aside id="leftPanel" class="panel">
+
+    <details class="sec" open>
+      <summary>1 · Image</summary>
+      <div class="sec-body">
+        <button id="dropZone" class="drop" type="button">
+          <img id="thumb" alt="" hidden>
+          <span id="dropHint">Drop an image here or click to choose<small>PNG, JPG or WebP</small></span>
+        </button>
+        <div class="row between">
+          <span id="imgInfo" class="hint">No image yet</span>
+          <button id="btnSample" class="btn small" type="button">Try the sample</button>
+        </div>
+        <label class="slider"><span>Brightness <output id="outBrightness">0</output></span><input id="adjBrightness" type="range" min="-100" max="100" value="0"></label>
+        <label class="slider"><span>Contrast <output id="outContrast">0</output></span><input id="adjContrast" type="range" min="-100" max="100" value="0"></label>
+        <label class="slider"><span>Saturation <output id="outSaturation">0</output></span><input id="adjSaturation" type="range" min="-100" max="100" value="0"></label>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>2 · Size in stitches</summary>
+      <div class="sec-body">
+        <div class="size-row">
+          <label>Width<input autocomplete="off" id="inWidth" type="number" min="5" max="500" value="100" inputmode="numeric"></label>
+          <button id="lockAspect" class="lock on" type="button" aria-pressed="true" title="Keep the image's proportions">
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>
+          </button>
+          <label>Height<input autocomplete="off" id="inHeight" type="number" min="5" max="500" value="100" inputmode="numeric"></label>
+        </div>
+        <div id="sizePresets" class="chips">
+          <button type="button" data-size="60">Small 60</button>
+          <button type="button" data-size="100">Medium 100</button>
+          <button type="button" data-size="150">Large 150</button>
+          <button type="button" data-size="200">XL 200</button>
+        </div>
+        <div id="sizeInfo" class="hint"></div>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>3 · Colors</summary>
+      <div class="sec-body">
+        <label class="slider"><span>Thread colors <input autocomplete="off" id="inColors" class="mini-num" type="number" min="2" max="120" value="24" inputmode="numeric" aria-label="Number of thread colors"></span><input id="rngColors" type="range" min="2" max="120" value="24" aria-label="Number of thread colors"></label>
+        <label class="slider"><span>Dithering <output id="outDither">Off</output></span><input id="rngDither" type="range" min="0" max="100" step="5" value="0"></label>
+        <p class="hint">Dithering blends shades for smoother gradients, but scatters single stitches (confetti).</p>
+        <label class="check"><input id="chkRemoveBg" type="checkbox"> Leave the background unstitched</label>
+        <button id="btnGenerate" class="btn primary wide" type="button" disabled>Generate pattern</button>
+        <div id="genStatus" class="hint"></div>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>4 · Fabric &amp; floss</summary>
+      <div class="sec-body">
+        <div class="grid2">
+          <label>Fabric<select autocomplete="off" id="selFabric"><option value="aida">Aida</option><option value="evenweave">Evenweave</option><option value="linen">Linen</option></select></label>
+          <label>Count (per inch)<select autocomplete="off" id="selCount"></select></label>
+          <label>Strands of floss (X)<select autocomplete="off" id="selStrands"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <label>Stitched over (Y)<select autocomplete="off" id="selOver"><option value="1">1</option><option value="2">2</option></select></label>
+          <label>Backstitch strands<select autocomplete="off" id="selBsStrands"><option selected>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <label>Fabric color<input id="fabricColor" type="color" value="#ffffff" list="fabricColors"></label>
+          <label>Margin per side (in)<input autocomplete="off" id="inMargin" type="number" min="0" max="20" step="0.5" value="3"></label>
+          <label>Floss waste (%)<input autocomplete="off" id="inWaste" type="number" min="0" max="200" step="5" value="35"></label>
+        </div>
+        <datalist id="fabricColors">
+          <option value="#ffffff"></option><option value="#f4ede0"></option><option value="#efe4cb"></option><option value="#d9c9a8"></option>
+          <option value="#c9dceb"></option><option value="#e8cfd6"></option><option value="#8a9a86"></option><option value="#1f1f24"></option>
+        </datalist>
+        <div id="fabricInfo" class="info-box"></div>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>5 · Confetti check</summary>
+      <div class="sec-body">
+        <p class="hint">Confetti is lone stitches of a color scattered away from the rest of that color — every one is a thread change.</p>
+        <label class="inline">Flag groups of <input autocomplete="off" id="inConfetti" class="mini-num" type="number" min="1" max="10" value="1"> stitch(es) or fewer</label>
+        <label class="check"><input id="chkConfetti" type="checkbox"> Highlight confetti on the chart</label>
+        <div id="confettiInfo" class="hint"></div>
+        <button id="btnConfettiClean" class="btn wide" type="button" disabled>Merge stray stitches into neighbours</button>
+      </div>
+    </details>
+
+  </aside>
+
+  <section class="stage">
+    <div id="toolbar" class="toolbar">
+      <div class="group tools" role="group" aria-label="Tools">
+        <button class="tool on" type="button" data-tool="pan" title="Move &amp; inspect (V): drag to pan, click a stitch to highlight its color">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M2 10h16M7.5 4.5L10 2l2.500 2.500M7.5 15.5L10 18l2.500-2.500M4.5 7.5L2 10l2.500 2.500M15.5 7.5L18 10l-2.500 2.500"/></svg><span>Move</span></button>
+        <button class="tool" type="button" data-tool="full" title="Full cross stitch (B)">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6.500 6.500l7 7M13.500 6.500l-7 7"/></svg><span>Full</span></button>
+        <button class="tool" type="button" data-tool="half" title="Half stitch (H): one diagonal leg">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6.500 13.500l7-7"/></svg><span>Half</span></button>
+        <button class="tool" type="button" data-tool="quarter" title="Quarter stitch (Q): click near the corner it should sit in">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6 6l4 4"/></svg><span>¼</span></button>
+        <button class="tool" type="button" data-tool="three" title="Three-quarter stitch (T): click near the corner it should fill">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6.500 13.500l7-7M6 6l4 4"/></svg><span>¾</span></button>
+        <button class="tool" type="button" data-tool="backstitch" title="Backstitch (L): drag from one grid corner to another">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15l5-9 7 6"/><circle class="dot" cx="4" cy="15" r="1.4"/><circle class="dot" cx="9" cy="6" r="1.4"/><circle class="dot" cx="16" cy="12" r="1.4"/></svg><span>Back</span></button>
+        <button class="tool" type="button" data-tool="fill" title="Fill an area with the active thread (G)">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.500 10.500l6-6 5.500 5.500-5 5a1.600 1.600 0 0 1-2.200 0l-4.300-4.300z"/><path class="dot" d="M16.600 13.200c.9 1.300 1.200 2 1.200 2.600a1.200 1.200 0 0 1-2.400 0c0-.6.300-1.300 1.200-2.600z"/></svg><span>Fill</span></button>
+        <button class="tool" type="button" data-tool="pick" title="Pick a thread from the chart (I, or right-click)">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M11 6l3 3-7 7H4v-3l7-7zM12.200 4.800l1.300-1.300a2.100 2.100 0 0 1 3 3l-1.300 1.300"/></svg><span>Pick</span></button>
+        <button class="tool" type="button" data-tool="frog" title="Frog (E): unpick stitches — rip-it, rip-it">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 16.500h8M4.900 12.400l7-7a1.400 1.400 0 0 1 2 0l2.700 2.700a1.400 1.400 0 0 1 0 2l-6.400 6.400H7l-2.100-2.100a1.400 1.400 0 0 1 0-2zM8.500 8.800l4.700 4.700"/></svg><span>Frog</span></button>
+      </div>
+      <div id="toolOpts" class="group opts">
+        <span id="activeColor" class="active-color" title="Active thread: choose one in the thread list"></span>
+        <span class="opt" data-for="half">Leg <button class="seg on" type="button" data-half="/" title="Bottom-left to top-right">╱</button><button class="seg" type="button" data-half="\" title="Top-left to bottom-right">╲</button></span>
+        <label class="opt" data-for="full frog">Brush <select autocomplete="off" id="optBrush"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option></select></label>
+        <label class="opt check" data-for="backstitch"><input id="optSnapHalf" type="checkbox"> Snap to half squares</label>
+        <label class="opt check" data-for="frog"><input id="optFrogBack" type="checkbox" checked> Unpick backstitch too</label>
+      </div>
+      <div class="spacer"></div>
+      <div class="group" role="group" aria-label="Chart view">
+        <button class="toggle on" type="button" data-view="colors" aria-pressed="true">Colors</button>
+        <button class="toggle on" type="button" data-view="symbols" aria-pressed="true">Symbols</button>
+        <button class="toggle" type="button" data-view="codes" aria-pressed="false" title="Show the DMC number in each square (zoom in to read them)">DMC codes</button>
+        <button class="toggle on" type="button" data-view="grid" aria-pressed="true">Grid</button>
+        <button class="toggle on" type="button" data-view="backstitch" aria-pressed="true">Backstitch</button>
+        <button class="toggle" type="button" data-view="stitched" aria-pressed="false" title="Preview how the finished stitching will look">Stitched</button>
+      </div>
+      <div class="group">
+        <button id="btnZoomOut" class="btn square" type="button" title="Zoom out (−)">−</button>
+        <span id="zoomLabel" class="zoom-label">—</span>
+        <button id="btnZoomIn" class="btn square" type="button" title="Zoom in (+)">+</button>
+        <button id="btnZoomFit" class="btn small" type="button" title="Fit the whole chart (0)">Fit</button>
+      </div>
+    </div>
+
+    <div id="chartWrap" class="chart-wrap">
+      <canvas id="chart" tabindex="0" aria-label="Cross-stitch chart"></canvas>
+      <div id="emptyState" class="empty">
+        <div class="empty-card">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 9l14 14M23 9L9 23" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+          <h1>Turn any picture into a cross-stitch chart</h1>
+          <p>Drop an image anywhere on this page, or start here:</p>
+          <div class="row center">
+            <button id="btnEmptyOpen" class="btn primary" type="button">Choose an image</button>
+            <button id="btnEmptySample" class="btn" type="button">Try the sample</button>
+          </div>
+          <p class="hint">Everything runs in your browser — your image never leaves this computer.</p>
+        </div>
+      </div>
+      <div id="busy" class="busy" hidden><span class="spinner"></span>Charting your pattern…</div>
+      <div id="dropVeil" class="drop-veil" hidden>Drop the image to chart it</div>
+    </div>
+
+    <div id="statusBar" class="status">
+      <span id="statusPos"></span>
+      <span id="statusColor"></span>
+      <span class="spacer"></span>
+      <span id="statusMsg"></span>
+    </div>
+  </section>
+
+  <aside id="rightPanel" class="panel">
+
+    <details class="sec" open>
+      <summary>Threads <span id="paletteCount" class="badge">0</span></summary>
+      <div class="sec-body">
+        <div class="row">
+          <select autocomplete="off" id="selSort" aria-label="Sort threads"><option value="use">Most used first</option><option value="code">By DMC number</option></select>
+          <button id="btnAddColor" class="btn small" type="button">+ Add DMC</button>
+          <button id="btnClearHighlight" class="btn small" type="button" disabled>Show all</button>
+        </div>
+        <div class="pal-head"><span></span><span>DMC</span><span>Name</span><span class="num">Stitches</span><span class="num">Skeins</span><span></span></div>
+        <div id="paletteList" class="pal-list"></div>
+        <p class="hint">Click a thread to highlight it on the chart and stitch with it. Skeins are 8&nbsp;m, estimated from your fabric and strand settings. Screen colors only approximate real floss.</p>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>Summary</summary>
+      <div class="sec-body"><dl id="summary" class="summary"></dl></div>
+    </details>
+
+    <details class="sec" open>
+      <summary>Notes &amp; ORT jar</summary>
+      <div class="sec-body">
+        <textarea autocomplete="off" id="notes" rows="4" placeholder="Project notes: start date, where you parked, changes you made…"></textarea>
+        <details class="tips">
+          <summary>Stitcher's tips</summary>
+          <ul>
+            <li><b>Counted, not stamped.</b> This is a counted chart: you work on blank fabric and count squares from the chart. Start at the centre (the arrows on the rulers) so the design lands in the middle. A stamped kit has the design pre-printed on the fabric instead.</li>
+            <li><b>Railroading.</b> As the needle goes down, slip it between the strands so they lie flat side by side instead of twisting. Coverage looks fuller and smoother.</li>
+            <li><b>Same top leg everywhere.</b> Cross every stitch in the same direction for an even sheen.</li>
+            <li><b>Fractional stitches.</b> ¼ and ¾ stitches soften curves. On Aida, pierce the middle of the block; over 2 on evenweave or linen there is already a centre hole.</li>
+            <li><b>Backstitch last.</b> Outline over the finished crosses, usually with 1 strand.</li>
+            <li><b>Confetti.</b> Lone stitches mean constant thread changes: merge them with the confetti check, or park threads as you go.</li>
+            <li><b>Frogging.</b> "Rip-it, rip-it": unpick a mistake from the back, snipping rather than tugging so nearby stitches stay put. In this app the Frog tool and Undo do it for you.</li>
+          </ul>
+        </details>
+        <div class="ort">
+          <div class="ort-top">
+            <div class="jar" aria-hidden="true"><div id="ortFill" class="jar-fill"></div></div>
+            <div class="ort-side">
+              <div id="ortTotal" class="ort-total">Your ORT jar is empty</div>
+              <div class="row">
+                <select autocomplete="off" id="ortAmount" aria-label="How many snippings"><option value="1">A pinch</option><option value="3">A small pile</option><option value="6">A big handful</option></select>
+                <button id="btnOrtAdd" class="btn small" type="button">Add snippings</button>
+              </div>
+            </div>
+          </div>
+          <input autocomplete="off" id="ortNote" type="text" maxlength="300" placeholder="What were you stitching? (optional)">
+          <ul id="ortLog" class="ort-log"></ul>
+          <textarea autocomplete="off" id="ortMemo" rows="2" placeholder="ORT notes: where the jar lives, what you'll make with it…"></textarea>
+          <div class="row between">
+            <span class="hint">ORTs: snipped thread ends and scraps.</span>
+            <button id="btnOrtReset" class="btn small" type="button">Empty the jar</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+  </aside>
+</main>
+
+<dialog id="dlgDmc" class="dlg" data-xs>
+  <div class="dlg-inner">
+    <div class="dlg-head">
+      <h2 id="dmcTitle">Choose a DMC thread</h2>
+      <button id="dmcClose" class="btn square" type="button" aria-label="Close">✕</button>
+    </div>
+    <input id="dmcSearch" type="search" placeholder="Search by number or name: 310, blue, salmon…" autocomplete="off" spellcheck="false">
+    <div id="dmcGrid" class="dmc-grid"></div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" data-xs hidden></div>
+<div id="printRoot" data-xs></div>
+
+<script src="js/color.js"></script>
+<script src="js/dmc-data-1.js"></script>
+<script src="js/dmc-data-2.js"></script>
+<script src="js/dmc.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/quantize.js"></script>
+<script src="js/model.js"></script>
+<script src="js/render.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/exporter.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
